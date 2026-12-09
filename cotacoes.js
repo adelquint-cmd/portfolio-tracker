@@ -34,7 +34,7 @@ const TICKER_ALIASES={
   'TEN':'TEN.MI','FNC':'FBK.MI','FNC.MI':'FBK.MI','ITX':'ITX.MC',
   '01211.HK':'1211.HK','01211':'1211.HK',
   'EL.PA':'EL.PA','SAN.PA':'SAN.PA','ERF.PA':'ERF.PA',
-  'TELFY':'TEF','NKLAQ':'NKLA',
+  'TELFY':'TEF','NKLAQ':'NKLA','NVIDIA':'NVDA','MICROSOFT':'MSFT','APPLE':'AAPL','TESLA':'TSLA','AMAZON':'AMZN','META':'META','ALPHABET':'GOOGL','BROADCOM':'AVGO',
 };
 
 async function fetchQuote(ticker2,timeoutMs=10000){
