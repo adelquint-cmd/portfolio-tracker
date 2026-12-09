@@ -257,7 +257,7 @@ function setQuotesDonut(pct,color){
   if(txt){txt.textContent=pct+'%';txt.setAttribute('fill',pct>0?color:'var(--color-text-secondary)');}
 }
 
-function renderDashboard(){
+function renderDashboard(){try{renderPerf();}catch(e){console.error(e);}
   const pos=window.PT.positions,txns=window.PT.transactions,q=window.PT.quotes;
   const costTotal=pos.reduce((s,p)=>s+(isFinite(p.qty*p.avgPrice)?p.qty*p.avgPrice:0),0);
   let marketTotal=0;pos.forEach(p=>{const qt=q[p.ticker];const val=qt&&isFinite(qt.priceEUR)&&qt.priceEUR>0?p.qty*qt.priceEUR:p.qty*p.avgPrice;marketTotal+=isFinite(val)?val:0;});
@@ -676,7 +676,7 @@ function renderClosed(){
     <td style="font-size:12px;">${x.first}<br>${x.last}</td>
     <td class="num">${x.qty%1===0?x.qty:x.qty.toFixed(3)}</td>
     <td class="num">${n2(x.avgBuy)}</td><td class="num">${n2(x.avgSell)}</td>
-    <td class="num"><span style="color:${x.gain>=0?'var(--accent-dark)':'var(--red)'};font-weight:500;">${x.gain>=0?'+':''}${e2(x.gain)}</span><br><span style="font-size:11px;">${pc(x.gross)} · ${Math.round(x.days)}d</span></td>
+    <td class="num"><span style="color:${x.gain>=0?'var(--accent-dark)':'var(--red)'};font-weight:500;">${x.gain>=0?'+':''}${e2(x.gain)}</span><br><span style="font-size:11px;">${pc(x.gross)} · ${pc(x.ann)}/ano · ${Math.round(x.days)}d</span></td>
     <td class="num">${n2(x.now)}${x.now!==null?`<br><span style="font-size:11px;">${pc(x.now/x.avgSell-1)} vs venda</span>`:''}</td>
     <td class="num">${x.kept===null?'—':`<span style="color:${x.kept>0?'var(--red)':'var(--accent-dark)'}">${x.kept>=0?'+':''}${e2(x.kept)}</span>`}</td>
     <td><span class="badge ${x.status==='Fechada'?'badge-green':'badge-amber'}">${x.status}</span></td></tr>`).join('');
@@ -686,6 +686,37 @@ function exportClosedCSV(){
   const h=['Ticker','Produto','ISIN','Corretoras','1ª compra','Última venda','Qtd vendida','Preço médio compra €','Preço médio venda €','Custo €','Realizado €','Mais-valia €','Rentabilidade %','Anualizada %','Cotação atual €','Se tivesse mantido €','Estado'];
   download(toCSV(h,rows.map(x=>[x.ticker,x.product,x.isin,x.brokers.join(' · '),x.first,x.last,x.qty,x.avgBuy,x.avgSell,x.cost,x.proc,x.gain,x.gross===null?'':x.gross*100,x.ann===null?'':x.ann*100,x.now??'',x.kept??'',x.status])),
     `posicoes_fechadas_${periodLabel(f)}${f.broker!=='all'?'_'+f.broker:''}.csv`,'text/csv;charset=utf-8;');
+}
+
+
+// ── DESEMPENHO GLOBAL: TIR anual (fluxos de compras, vendas e dividendos + valor atual) ──
+function perfStats(broker){
+  const q=window.PT.quotes,tx=window.PT.transactions.filter(t=>broker==='all'||t.broker===broker);
+  const flows=[];let inv=0,proc=0,div=0;
+  tx.forEach(t=>{
+    if(t.type==='BUY'){const v=(t.total||0)+(t.totalCost||0);if(t.plan==='MATCH'||t.plan==='DRIP')return;flows.push({date:t.date,amt:-v});inv+=v;}
+    else if(t.type==='SELL'){const v=(t.total||0)-(t.totalCost||0);flows.push({date:t.date,amt:v});proc+=v;}
+    else if(t.type==='DIV'){const v=(t.total||0)-(t.wht||0);if(v){flows.push({date:t.date,amt:v});div+=v;}}
+  });
+  // Lotes de matching/dividendos reinvestidos do plano Siemens entram a custo 0 (não saiu dinheiro do bolso)
+  let val=0,valCost=0,priced=0,all=0;
+  window.PT.positions.filter(p=>broker==='all'||p.broker===broker).forEach(p=>{const qt=q[p.ticker];const c=p.lots.filter(l=>l.remaining>1e-6).reduce((s,l)=>s+l.remaining*l.price,0);all+=c;
+    if(qt&&qt.priceEUR>0){val+=p.qty*qt.priceEUR;priced+=c;}else val+=c;valCost+=c;});
+  const today=new Date().toISOString().slice(0,10);flows.sort((a,b)=>a.date.localeCompare(b.date));
+  const irr=xirr([...flows,{date:today,amt:val}]);const profit=val+flows.reduce((s,f)=>s+f.amt,0);
+  return{inv,proc,div,val,profit,irr,first:flows[0]?.date,cover:all>0?priced/all:0};
+}
+function renderPerf(){
+  const el=document.getElementById('perf-panel');if(!el)return;
+  if(!window.PT.transactions.some(t=>t.type==='BUY')){el.innerHTML='';return;}
+  const brokers=['all',...new Set(window.PT.positions.map(p=>p.broker).concat(window.PT.transactions.filter(t=>t.type==='SELL').map(t=>t.broker)))];
+  const e=v=>(v<0?'-':'')+'€'+Math.abs(v).toLocaleString('pt-PT',{maximumFractionDigits:0}),p=v=>v===null||!isFinite(v)?'—':`<span style="color:${v>=0?'var(--accent-dark)':'var(--red)'}">${v>=0?'+':''}${(v*100).toFixed(1)}%</span>`;
+  const rows=brokers.map(b=>({b,...perfStats(b)}));
+  el.innerHTML=`<div class="panel" style="margin:0 20px 14px;"><div class="panel-title">Desempenho — taxa anual (TIR)</div>
+  <div class="table-wrap"><table><thead><tr><th>Corretora</th><th>Desde</th><th class="num">Investido €</th><th class="num">Vendas €</th><th class="num">Dividendos líq. €</th><th class="num">Valor atual €</th><th class="num">Lucro total €</th><th class="num">TIR anual</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr${r.b==='all'?' style="font-weight:600;background:var(--color-background-secondary);"':''}><td>${r.b==='all'?'Total':r.b}</td><td style="font-size:12px;">${r.first||'—'}</td><td class="num">${e(r.inv)}</td><td class="num">${e(r.proc)}</td><td class="num">${e(r.div)}</td><td class="num">${e(r.val)}${r.cover<0.98?` <span title="Sem cotação para parte das posições — usado o custo" style="font-size:10px;color:var(--amber);">${Math.round(r.cover*100)}%</span>`:''}</td><td class="num"><span style="color:${r.profit>=0?'var(--accent-dark)':'var(--red)'}">${r.profit>=0?'+':''}${e(r.profit)}</span></td><td class="num">${p(r.irr)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <div style="font-size:11px;color:var(--color-text-secondary);margin-top:6px;">TIR = rentabilidade anual tendo em conta quando entrou e saiu cada euro (compras, vendas, dividendos líquidos de retenção) e o valor atual das posições. Matching e dividendos reinvestidos do plano Siemens contam a custo 0. Atualiza as cotações para valores corretos.</div></div>`;
 }
 
 // ── BACKUP/RESTORE ────────────────────────────────────────────────────────────
