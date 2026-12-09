@@ -188,6 +188,7 @@ select{padding:6px 9px;border-radius:var(--radius-sm);border:0.5px solid var(--c
 <nav class="nav">
   <button class="nav-btn active" onclick="switchTab('dashboard',this)">Dashboard</button>
   <button class="nav-btn" onclick="switchTab('posicoes',this)">Posições</button>
+  <button class="nav-btn" onclick="switchTab('fechadas',this)">Posições fechadas</button>
   <button class="nav-btn" onclick="switchTab('dividendos',this)">Dividendos</button>
   <button class="nav-btn" onclick="switchTab('capital',this)">Entradas de Capital</button>
   <button class="nav-btn" onclick="switchTab('transacoes',this)">Transações</button>
@@ -278,6 +279,29 @@ select{padding:6px 9px;border-radius:var(--radius-sm);border:0.5px solid var(--c
       </table>
     </div></div>
     <div id="pos-count" style="font-size:11px;color:var(--color-text-secondary);padding:6px 2px;"></div>
+  </div>
+</div>
+
+<!-- POSIÇÕES FECHADAS -->
+<div class="section" id="tab-fechadas">
+  <div class="pos-section">
+    <div class="page-header">
+      <div class="page-title">Posições fechadas</div>
+      <div style="display:flex;gap:7px;">
+        <button class="btn btn-sm" onclick="refreshClosedQuotes(this)">↻ Cotações</button>
+        <button class="btn btn-sm" onclick="exportClosedCSV()">⬇ CSV</button>
+      </div>
+    </div>
+    <div class="filter-bar"><div id="closed-filters"></div></div>
+    <div class="table-card">
+      <div style="padding:10px 14px;background:var(--color-background-secondary);border-bottom:0.5px solid var(--color-border-tertiary);display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+        <div><span style="font-size:10px;color:var(--color-text-secondary);">Mais-valias realizadas </span><span id="cl-gain" style="font-size:13px;font-weight:500;">€0</span></div>
+        <div title="Quanto valeriam hoje as ações vendidas, menos o que recebeste. Positivo = teria ganho mais se não tivesse vendido."><span style="font-size:10px;color:var(--color-text-secondary);">Se tivesse mantido (vs hoje) </span><span id="cl-kept" style="font-size:13px;font-weight:500;">—</span></div>
+        <div style="margin-left:auto;font-size:11px;color:var(--color-text-secondary);" id="cl-n"></div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Ativo</th><th>Corretoras</th><th>1ª compra<br>última venda</th><th class="num">Qtd vendida</th><th class="num">Compra méd €</th><th class="num">Venda méd €</th><th class="num">Realizado</th><th class="num">Cotação atual €</th><th class="num">Se tivesse mantido</th><th>Estado</th></tr></thead><tbody id="closed-body"></tbody></table></div>
+    </div>
+    <div style="font-size:11px;color:var(--color-text-secondary);padding:6px 2px;">Inclui vendas parciais de ativos que ainda tens (estado "Parcial"). Carrega em ↻ Cotações para comparar com o preço de hoje. 📈 abre o gráfico com as compras e as vendas.</div>
   </div>
 </div>
 
