@@ -72,7 +72,7 @@ function parseDEGIRO_ACC(text){
       if(!ev[k])ev[k]={product:r[3],isin:r[4],date,cur,div:0,tax:0,rows:0};
       const e=ev[k];if(date<e.date)e.date=date;e.rows++;
       if(isDiv(desc)){e.div+=val;if(val<0)reclass++;}else e.tax+=val;
-    }else if(desc==='flatex Deposit'||desc==='Depósito'||desc==='flatex Withdrawal'||desc==='Levantamento'){
+    }else if(/^(flatex (Deposit|Withdrawal)|Depósito( |$)|Levantamento( |$))/i.test(desc)&&!/^Levantamento de divisa/i.test(desc)){
       // Só estas linhas são dinheiro a entrar/sair. "Depósitos/Levantamentos na sua Conta Caixa" e "Cash Sweep Transfer" são movimentos internos.
       txns.push(cashTxn(date,cur==='EUR'?val:val/rateFor(date),'DEGIRO',desc,(r[1]||'')+'|'+desc));
     }else if(desc==='Capital Return'){
